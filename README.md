@@ -37,4 +37,4 @@ python -m pip install '.[test]'
 python -m unittest discover -s tests -v
 ```
 
-The [development roadmap](roadmap-python.md) records the independent Python project's stages and the C# reference used to guide them.
+The [development roadmap](roadmap-python.md) records how the SDK grew from its initial implementation into the current 0.3.x release.

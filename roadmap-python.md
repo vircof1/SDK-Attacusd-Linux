@@ -1,4 +1,6 @@
-# Hoja de ruta del SDK Python para Linux
+# Hoja de ruta y evolución del SDK Python para Linux
+
+Este documento conserva el plan inicial y resume su evolución real según el historial de Git del SDK. El paquete independiente se encuentra actualmente en la versión 0.3.2; las etapas planificadas más abajo describen el alcance original, no trabajo pendiente.
 
 El objetivo es desarrollar un SDK propio para Python 3.12 en Ubuntu 24.04, con raíz en `Python/SDK`. La primera entrega utilizable será una biblioteca que mantenga un agente conectado y permita consultar su estado. DDNS y telemetría durable se incorporarán después, en entregas que se puedan probar por separado. El futuro agente Linux consumirá la biblioteca y se encargará de systemd, las credenciales operativas y la interacción con usuarios.
 
@@ -120,6 +122,45 @@ Usar como referencia los puntos de interrupción del informe de resiliencia del 
 | **7.3 Artefactos** | Wheel, distribución fuente y notas de versión. | El wheel se instala en un entorno vacío y el ejemplo local funciona desde fuera del checkout. La distribución fuente permite reconstruir el wheel. |
 
 Aprovechar la estructura del README original y de las guías de integración y operación del referente. Si se hace una campaña real, empezar con una identidad de laboratorio para sesión, `/me` y latidos. Ingesta y cambios DNS tienen sus propios datos y concesiones.
+
+## Hitos completados
+
+El historial del repositorio registra estos hitos de implementación:
+
+| Fecha | Hito |
+| --- | --- |
+| 2026-11-19 | Se inicializó el SDK Linux como paquete Python independiente, con contrato OpenAPI, transporte, sesión de agente, DDNS, telemetría y buffer SQLite. |
+| 2026-11-19 | Se añadieron recibos durables y contadores para productores locales de telemetría. |
+| 2026-11-20 | Se incorporó `AgentClient.probe_connection()` para validar conectividad durante el aprovisionamiento sin iniciar latidos ni entrega. |
+| 2026-11-21 | `LocalObservation` incorporó `detail` y `metadata` opcionales, preservados en el buffer y en las repeticiones. |
+
+La evolución publicada está detallada por versión en [CHANGELOG.md](CHANGELOG.md). La suite local actual cubre contrato, transporte IPv4/IPv6, sesión, DDNS, telemetría y recuperación SQLite; no requiere una cuenta activa.
+
+## Evolución posterior a 0.2.0
+
+La señal de salud del agente introducida en 0.2.0 fue el inicio de una serie de mejoras de operación y telemetría durable. El estado actual llega a 0.3.2:
+
+| Versión | Hito |
+| --- | --- |
+| 0.2.0 | Añadió `agent/statusAgent`, publicado por la sesión activa y fuera de SQLite. La aplicación informa su estado con `ServiceHealth`; la telemetría genérica no puede escribir la señal reservada. |
+| 0.2.1 | Añadió vigilancia de operaciones SQLite, una escritura periódica de comprobación en WAL y recuperación explícita tras fallos de almacenamiento. Un fallo detectado mantiene la salud en `false` mientras el plano de control sigue operativo. |
+| 0.2.2 | Añadió recibos transaccionales con `observation_id`, para que un productor pueda reintentar un alta cuyo resultado local se perdió sin duplicar la observación. |
+| 0.3.0 | Añadió ingreso local autenticado para productores Unix, conservación de tiempos efectivos, caducidad de recibos y contadores de entrega. El esquema SQLite 4 preserva colas y lotes preparados anteriores. |
+| 0.3.1 | Añadió `AgentClient.probe_connection()` para validar autenticación y configuración durante el aprovisionamiento sin iniciar latidos ni publicar salud. |
+| 0.3.2 | Añadió `detail` y `metadata` opcionales por observación, preservados en almacenamiento, entrega y reintentos. |
+
+## Preparación de la primera publicación pública
+
+La publicación se prepara como un proyecto independiente bajo MIT, conservando la versión funcional 0.3.2. La copia pública tiene historial Git propio. Se excluyó evidencia de campañas reales y se retiraron de la guía de verificación nombres de infraestructura y resultados operativos. La rama `main` conserva únicamente el commit automático inicial de GitHub y el commit inicial del SDK; el historial del repositorio de desarrollo no se incorpora.
+
+La suite se ejecutó en Python 3.14: 84 pruebas pasaron después de añadir `localhost` a las entradas IPv4 e IPv6 de `/etc/hosts` del entorno de laboratorio. Python 3.12 sigue pendiente de validación en la copia pública. El push inicial se completó después de integrar el commit automático del remoto; las correcciones posteriores de documentación e historial deben publicarse desde `main`.
+
+### Pendiente
+
+- Ejecutar la suite y comprobar instalación limpia con Python 3.12, la versión mínima declarada.
+- Revisar la distribución fuente y el wheel resultantes para confirmar que excluyen cachés, entornos virtuales y artefactos de desarrollo.
+- Completar la revisión editorial de la documentación en español e inglés y del material de referencia incluido en el roadmap.
+- Publicar las correcciones locales pendientes de documentación mediante un commit ordinario en `main`.
 
 ## Primeros cambios
 
