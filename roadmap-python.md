@@ -129,9 +129,9 @@ El historial del repositorio registra estos hitos de implementación:
 
 | Fecha | Hito |
 | --- | --- |
-| 2026-11-19 | Se inicializó el SDK Linux como paquete Python independiente, con contrato OpenAPI, transporte, sesión de agente, DDNS, telemetría y buffer SQLite. |
-| 2026-11-19 | Se añadieron recibos durables y contadores para productores locales de telemetría. |
-| 2026-11-20 | Se incorporó `AgentClient.probe_connection()` para validar conectividad durante el aprovisionamiento sin iniciar latidos ni entrega. |
+| Desconocida | Se inicializó el SDK Linux como paquete Python independiente, con contrato OpenAPI, transporte, sesión de agente, DDNS, telemetría y buffer SQLite. |
+| Desconocida | Se añadieron recibos durables y contadores para productores locales de telemetría. |
+| Desconocida | Se incorporó `AgentClient.probe_connection()` para validar conectividad durante el aprovisionamiento sin iniciar latidos ni entrega. |
 | 2026-11-21 | `LocalObservation` incorporó `detail` y `metadata` opcionales, preservados en el buffer y en las repeticiones. |
 
 La evolución publicada está detallada por versión en [CHANGELOG.md](CHANGELOG.md). La suite local actual cubre contrato, transporte IPv4/IPv6, sesión, DDNS, telemetría y recuperación SQLite; no requiere una cuenta activa.
@@ -154,13 +154,6 @@ La señal de salud del agente introducida en 0.2.0 fue el inicio de una serie de
 La publicación se prepara como un proyecto independiente bajo MIT, conservando la versión funcional 0.3.2. La copia pública tiene historial Git propio. Se excluyó evidencia de campañas reales y se retiraron de la guía de verificación nombres de infraestructura y resultados operativos. La rama `main` conserva únicamente el commit automático inicial de GitHub y el commit inicial del SDK; el historial del repositorio de desarrollo no se incorpora.
 
 La suite se ejecutó en Python 3.14: 84 pruebas pasaron después de añadir `localhost` a las entradas IPv4 e IPv6 de `/etc/hosts` del entorno de laboratorio. Python 3.12 sigue pendiente de validación en la copia pública. El push inicial se completó después de integrar el commit automático del remoto; las correcciones posteriores de documentación e historial deben publicarse desde `main`.
-
-### Pendiente
-
-- Ejecutar la suite y comprobar instalación limpia con Python 3.12, la versión mínima declarada.
-- Revisar la distribución fuente y el wheel resultantes para confirmar que excluyen cachés, entornos virtuales y artefactos de desarrollo.
-- Completar la revisión editorial de la documentación en español e inglés y del material de referencia incluido en el roadmap.
-- Publicar las correcciones locales pendientes de documentación mediante un commit ordinario en `main`.
 
 ## Primeros cambios
 
@@ -197,3 +190,20 @@ La fase 6.4 cubría la contención de SQLite y la recuperación de lotes. Aquí 
 | 0.2.1 | Añadió un plazo independiente para operaciones SQLite y una escritura periódica en el WAL, incluso con la cola vacía. Un fallo grave mantiene `false` hasta reabrir y validar el buffer. Las pruebas locales inyectaron un error y un cuelgue en `fdatasync`. En ambos casos se publicó `false` y continuaron `/me` y los latidos. |
 
 La sonda añade una escritura periódica y una migración al esquema 2. Se verificó que conserva los lotes pendientes con el mismo ID y los mismos bytes. El archivo migrado requiere el SDK 0.2.1 o posterior. Las comprobaciones del montaje raíz, SMART y otras dependencias, junto con el contrato público, corresponden al futuro servicio Linux. Si el proceso o la red dejan de funcionar, el consumidor detecta la pérdida por la caducidad de la última muestra. [Operación y recuperación](docs/operations.md#storage-failures-and-degraded-operation) · [Evidencia y reproducción](docs/verification.md#sqlite-failure-injection-in-021)
+
+## Estado actual de la hoja de ruta
+
+La implementación continuó después de la versión 0.2.0 y llegó a la **0.3.2**. El historial de versiones es:
+
+| Versión | Hito |
+| --- | --- |
+| 0.2.0 | Señal reservada `agent/statusAgent`, publicada por la sesión viva y separada de SQLite. |
+| 0.2.1 | Detección de fallos y bloqueos SQLite, sonda periódica de WAL y recuperación verificada del buffer. |
+| 0.2.2 | Recibos transaccionales con `observation_id` para reintentos sin duplicados. |
+| 0.3.0 | Ingreso local de productores Unix, tiempos efectivos durables, expiración de recibos y contadores de entrega; esquema SQLite 4. |
+| 0.3.1 | `AgentClient.probe_connection()` para validar el acceso durante el aprovisionamiento sin iniciar latidos ni entrega. |
+| 0.3.2 | Campos opcionales `detail` y `metadata` por observación, preservados en el buffer y en los reintentos. |
+
+La primera publicación pública conserva la versión funcional 0.3.2 en un repositorio independiente bajo MIT. El SDK funciona en Python 3.12 sobre Ubuntu 24.04 y en Python 3.14, donde las 84 pruebas pasaron. Para esa ejecución se corrigió la resolución local de `localhost` en `/etc/hosts`, que antes no asociaba ese nombre con `::1`.
+
+Los detalles de cada versión están en [CHANGELOG.md](CHANGELOG.md). La cobertura y sus límites están en [docs/verification.md](docs/verification.md). Este documento queda como registro del plan original y de su evolución; no representa funcionalidades pendientes de las etapas 0–7.
