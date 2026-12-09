@@ -1,0 +1,5 @@
+include LICENSE README.md CHANGELOG.md roadmap-python.md
+recursive-include docs *.md *.json
+recursive-include examples *.py
+recursive-include tests *.py *.yaml *.c
+exclude CredencialesSentinelia.txt

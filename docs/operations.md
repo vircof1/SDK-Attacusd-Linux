@@ -1,0 +1,40 @@
+# Operation and recovery
+
+The persistent credential belongs in the host's secret store or process environment. The SDK sends it only to login and keeps the session Bearer in memory. Faults retain HTTP status and structured diagnostics when available. Printable exception messages omit those details so callers can log status without logging response content.
+
+## Session and proof of life
+
+Token timers use a monotonic clock. The first refresh deadline is based on the smaller of half the returned TTL minus one second and the returned TTL minus the renewal margin. Subsequent responses can advance that deadline while the current token's expiry remains fixed. One agent identity is exclusive across processes under the same user and temporary directory. Use distinct identities for concurrently running agents.
+
+Heartbeats prefer alternating IPv4 and IPv6 when both addresses are available. DNS goes through the system resolver and runs independently for the two families. HTTPS preserves the original hostname for Host, SNI and certificate checks. A successful fallback reuses the original request bytes. Attempts consume part of a shared deadline that can be shortened by session expiry or an upcoming renewal. A lookup already executing in the system may finish after a caller stops waiting for it.
+
+Retryable statuses preserve `Retry-After`. A permanent authentication refusal suspends the worker. Inspect `authentication_failure`, correct the underlying problem, then call `retry_authentication()` with an optional replacement secret. A `ProtocolError` in the control plane faults the worker and should be investigated before restarting. Failures confined to telemetry leave control running and appear in `telemetry_failure`.
+
+`agent/statusAgent` covers partial failures on Linux. A degraded or failed disk can stop a telemetry producer before it reaches the SQLite outbox while the SDK continues sending proof-of-life heartbeats. The SDK probes its own storage even when the outbox is empty and can publish `false` over the live session. The host supplies service-level checks for the root mount, other volumes and application dependencies, and its positive report expires if those checks stop renewing it. The SDK does not require Linux root privileges to publish the boolean.
+
+Health changes are scheduled immediately after due control work. Samples carry `vigenteHastaUtc` and a retry uses the same UUID and body until the sample expires or the effective value changes. The service contract should treat an expired or missing sample as unavailable, never as healthy. A complete network or process outage is seen remotely through freshness expiration because no new observation can reach Sentinelia during that outage.
+
+## Telemetry persistence
+
+Keep the application's data directory private to the agent. The buffer binds the SQLite database to the normalized base URL and GUID. Pending, batched and rejected observations consume capacity. The byte limit counts UTF-8 observation payloads. SQLite indexes, WAL, catalog definitions, diagnostics and prepared batch bytes use additional disk space.
+
+If a database carried `agent/statusAgent` in a batch prepared by an older SDK, this version preserves the batch and reports a telemetry delivery error instead of replaying it. Inspect and migrate that buffer separately. The live health path remains independent of that queue.
+
+The SDK sends a single prepared batch at a time. It orders candidates by priority and FIFO within each priority. A prepared batch retains its UUIDv7, order and bytes after a disconnect or process restart. The observation timestamp remains the original observation time. An accepted response removes confirmed observations and archives rejected ones in the same transaction. `read_rejected()` returns the original payload and diagnostics, while `remove_rejected()` explicitly frees the capacity it occupied.
+
+An HTTP `400` or `422` without a session recovery instruction is archived as a batch rejection. Other permanent HTTP failures and invalid acknowledgements pause delivery for inspection. Once corrected, `retry_telemetry_delivery()` can resume delivery on usable storage with the same batch identity. Close the client before closing the buffer so the SDK can finish any bounded SQLite work and release its in-memory lease.
+
+### Storage failures and degraded operation
+
+- `operation_timeout` defaults to 8 seconds per operation on the SQLite owner thread. The event loop can mark the buffer unhealthy while the original system call is still running. SQLite's own lock timeout is shorter and only controls lock contention. An in-flight system call may outlive the watchdog, buffer close, and the application's normal shutdown budget. [SQLite busy timeout](https://sqlite.org/c3ref/busy_timeout.html) · [SQLite interrupt behavior](https://sqlite.org/c3ref/interrupt.html)
+- `health_probe_interval` defaults to 15 seconds. The SDK changes one row and commits it in WAL mode with `synchronous=FULL`, including when the telemetry queue is empty. For an idle buffer with the event loop running, a failed sync can therefore be detected after up to roughly 15 seconds until the next probe plus its 8-second timeout. Publication then follows control deadlines and network availability. The probe exercises the SQLite write path. The host service supplies independent checks for the root mount, other volumes and device health. [SQLite WAL](https://sqlite.org/wal.html) · [SQLite synchronous modes](https://sqlite.org/pragma.html#pragma_synchronous)
+- `client.storage_fault` and `buffer.storage_fault` expose the last diagnosis in memory. SQLite's extended code and name are retained when available. `BUSY` and `LOCKED` lower health until a write probe succeeds. I/O errors, a full or read-only database, corruption, and a watchdog timeout pause durable work and keep `statusAgent=false` even if the service keeps reporting `True`. A late commit cannot clear the fault. The client can publish `false` while a configured buffer is closed or failed to open. [SQLite result codes](https://sqlite.org/rescode.html) · [Python SQLite exceptions](https://docs.python.org/3.12/library/sqlite3.html#exceptions)
+- For a fault that `requires_reopen`, stop the client, close the buffer and correct the storage problem. If close times out, the SQLite owner keeps its directory lock until the outstanding operation and cleanup finish. A verified reopen checks the buffer identity and `quick_check`, then commits a write probe. Restart the client after reopening. The outcome of a commit that timed out is uncertain. Keep the database and any remaining `-wal` and `-shm` files together, and let SQLite recover the queue. A retained prepared batch keeps its original request ID and bytes. [SQLite transaction errors](https://sqlite.org/lang_transaction.html#response_to_errors_within_a_transaction) · [WAL file handling](https://sqlite.org/wal.html#the_wal_file)
+
+### Enqueue receipts
+
+Each successful enqueue with a caller-supplied `observation_id` commits a UUID and a 32-byte fingerprint with the observation. Receipts persist in the same database after delivery or rejection so that a producer can reconcile an interrupted call. They accumulate with keyed submissions and their storage is outside the observation count and payload byte limits. The fingerprint covers the exact observation and definition bytes and the priority.
+
+Schema version 2 introduced the write probe table. Schema version 3 adds enqueue receipts. The SDK upgrades versions 1 and 2 on open and preserves queued rows and prepared batches. A database upgraded to schema version 3 requires SDK 0.2.2 or later. Receipts start with successful keyed submissions after the upgrade.
+
+Schema version 4 adds producer-scoped receipts and aggregate outcomes for Linux daemon intake. `enqueue_local()` commits the observation, its effective times and receipt together. A UUIDv7 carries the retry creation time. The caller supplies the window and capacity. Retirement advances the durable UUID cutoff and preserves pending observations. The migration preserves legacy receipts for the generic enqueue API.

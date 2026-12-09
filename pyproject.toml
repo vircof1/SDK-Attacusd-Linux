@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "attacus-sdk"
+dynamic = ["version"]
+description = "Asynchronous SDK for Sentinelia agents on Linux"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["aiohttp>=3.12,<4", "simplejson>=3.19,<5"]
+
+[project.optional-dependencies]
+test = ["jsonschema[format-nongpl]>=4", "PyYAML>=6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "attacus_sdk._version.__version__"}
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
